@@ -1,3 +1,11 @@
+## [0.15.10] - 2026-11-03
+
+### Added
+
+- Support for World of Warcraft: Forever
+
+---
+
 ## [0.15.9] - 2026-11-03
 
 ### Added
