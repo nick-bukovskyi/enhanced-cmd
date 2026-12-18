@@ -14,7 +14,7 @@ describe("Saved setting recovery", function()
     end
   end)
 
-  it("preserves valid choices and repairs individual gradient channels in place", function()
+  it("repairs individual gradient channels without changing the original settings", function()
     local gradient = { sR = 0, sG = "bad", sB = 0.9, eR = 1, eG = 0 / 0, eB = 2 }
     local saved = {
       maxPerRow = 12,
@@ -27,20 +27,21 @@ describe("Saved setting recovery", function()
       bars_colors = { [123] = gradient, [456] = "bad", [-1] = {}, [1e100] = {}, invalid = {} },
     }
     _WithAddon(saved, function(ns)
-      expect(ns.db).to_equal(saved)
+      expect(saved.bars_colors[123].sG).to_equal("bad")
+      expect(saved.bars_colors[456]).to_equal("bad")
       expect(ns.db.maxPerRow).to_equal(12)
       expect(ns.db.align).to_equal("RIGHT")
       expect(ns.db.essential_hotkeys_show).to_equal(false)
       expect(ns.db.utility_hotkeys_show).to_equal(true)
       expect(ns.db.utility_stacks_offsetX).to_equal(0)
       expect(ns.db.bars_align).to_equal("LEFT")
-      expect(ns.db.bars_colors[123]).to_equal(gradient)
-      expect(gradient.sR).to_equal(0)
-      expect(gradient.sG).to_equal(0.5)
-      expect(gradient.sB).to_equal(0.9)
-      expect(gradient.eR).to_equal(1)
-      expect(gradient.eG).to_equal(0.5)
-      expect(gradient.eB).to_equal(0.25)
+      local repaired = ns.db.bars_colors[123]
+      expect(repaired.sR).to_equal(0)
+      expect(repaired.sG).to_equal(0.5)
+      expect(repaired.sB).to_equal(0.9)
+      expect(repaired.eR).to_equal(1)
+      expect(repaired.eG).to_equal(0.5)
+      expect(repaired.eB).to_equal(0.25)
       expect(ns.db.bars_colors[456]).to_be_nil()
       expect(ns.db.bars_colors[-1]).to_be_nil()
       expect(ns.db.bars_colors[1e100]).to_be_nil()

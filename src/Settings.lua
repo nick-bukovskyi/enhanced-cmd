@@ -58,6 +58,8 @@ local function IsValid(key, value, saved)
     choices = saved.bars_orientation == "HORIZONTAL" and ns.BAR_ALIGN_H_DISPLAY or ns.BAR_ALIGN_V_DISPLAY
   elseif key:match("_position$") then
     choices = ns.HOTKEY_POSITION_DISPLAY
+  elseif key:match("_visibility$") then
+    return value == default or (type(value) == "string" and ns.VISIBILITY_DISPLAY[value] ~= nil)
   end
   return type(value) == "string" and choices and choices[value] ~= nil
 end
@@ -96,10 +98,32 @@ function Settings.Repair(saved)
   return saved
 end
 
-function Settings.Initialize()
-  EnhancedCDMDB = Settings.Repair(EnhancedCDMDB)
-  ns.db = EnhancedCDMDB
-  return ns.db
+function Settings.Group(key)
+  return key:match("^([^_]+)_") or "buffs"
+end
+
+function Settings.Copy(source, target, group)
+  for key in pairs(ns.DEFAULTS) do
+    if key ~= "bars_colors" and (not group or Settings.Group(key) == group) then
+      target[key] = source[key]
+    end
+  end
+
+  if not group or group == "bars" then
+    target.bars_colors = {}
+    if type(source.bars_colors) == "table" then
+      for id, colors in pairs(source.bars_colors) do
+        if Settings.IsCooldownID(id) and type(colors) == "table" then
+          local copy = {}
+          for channel in pairs(colorDefaults) do
+            copy[channel] = colors[channel]
+          end
+          target.bars_colors[id] = copy
+        end
+      end
+    end
+  end
+  return target
 end
 
 function Settings.Set(key, value)
@@ -109,6 +133,9 @@ function Settings.Set(key, value)
   end
   if type(value) == "number" then
     value = math.floor(value)
+  end
+  if db[key] == value and key ~= "bars_orientation" and not key:match("_position$") then
+    return true
   end
   db[key] = value
   if key == "bars_orientation" then
@@ -122,6 +149,7 @@ function Settings.Set(key, value)
     db[prefix .. "offsetX"] = anchor.x
     db[prefix .. "offsetY"] = anchor.y
   end
+  ns.Profiles.MarkChanged(key)
   return true
 end
 
@@ -135,6 +163,7 @@ function Settings.SetBarColors(id, colors)
   end
   if colors == nil then
     ns.db.bars_colors[id] = nil
+    ns.Profiles.MarkChanged("bars_colors")
     return true
   end
   if type(colors) ~= "table" then
@@ -148,6 +177,7 @@ function Settings.SetBarColors(id, colors)
     copy[channel] = colors[channel]
   end
   ns.db.bars_colors[id] = copy
+  ns.Profiles.MarkChanged("bars_colors")
   return true
 end
 
@@ -166,4 +196,5 @@ end
 
 function Settings.ClearBarColors()
   wipe(ns.db.bars_colors)
+  ns.Profiles.MarkChanged("bars_colors")
 end

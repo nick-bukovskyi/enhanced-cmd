@@ -41,6 +41,7 @@ local function FindViewer(frame)
     end
   end
 end
+Lifecycle.FindViewer = FindViewer
 
 local function RefreshChild(frame, cleared)
   local definition = frame and FindViewer(frame:GetParent())
@@ -55,6 +56,7 @@ local function InstallMixinHooks()
     local definition = FindViewer(owner)
     if definition then
       definition.hookChild(frame)
+      ns.Visibility.OnAcquireItem(owner, frame)
       RefreshChild(frame)
     end
   end)
@@ -102,6 +104,12 @@ local function InstallViewer(definition, frame)
   end
   local laidOut = Lifecycle.HookMethod(frame, "Layout", WhileCurrent(definition.onLayout or definition.schedule))
   Lifecycle.HookMethod(frame, "RefreshLayout", WhileCurrent(definition.onRefreshLayout))
+  local function UpdateVisibility()
+    ns.Visibility.Apply(frame, definition)
+  end
+  Lifecycle.HookMethod(frame, "UpdateShownState", WhileCurrent(UpdateVisibility))
+  Lifecycle.HookMethod(frame, "UpdateSystemSettingOpacity", WhileCurrent(UpdateVisibility))
+  Lifecycle.HookMethod(frame, "SetTooltipsShown", WhileCurrent(UpdateVisibility))
   Lifecycle.HookMethod(frame, "OnAnyEditModeSystemAnchorChanged", WhileCurrent(definition.schedule))
   local function PositionChanged()
     invalidateEdge(frame)

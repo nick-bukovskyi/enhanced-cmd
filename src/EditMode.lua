@@ -1501,6 +1501,43 @@ local function HideAllPanels()
   HideUtilityHotkeysPanel()
 end
 
+local function SetupVisibilityMenu(dialog, viewer, dropdown, kind)
+  local setting = Enum.EditModeCooldownViewerSetting.VisibleSetting
+  local always = Enum.CooldownViewerVisibleSetting.Always
+  local key = kind.group .. "_visibility"
+
+  local function IsSelected(value)
+    local selected = viewer:GetSettingValue(setting)
+    if selected == always and ns.db[key] ~= ns.DEFAULTS[key] then
+      selected = ns.db[key]
+    end
+    return selected == value
+  end
+
+  local function SelectVisibility(value)
+    if dialog.attachedToSystem ~= viewer or ns[kind.key] ~= viewer or IsSelected(value) then
+      return
+    end
+    if ns.VISIBILITY_DISPLAY[value] then
+      ns.Settings.Set(key, value)
+      value = always
+    else
+      ns.Settings.Reset(key)
+    end
+    dialog:OnSettingValueChanged(setting, value)
+  end
+
+  dropdown:SetupMenu(function(_, root)
+    for _, option in ipairs(viewer.settingDisplayInfoMap[setting].options) do
+      if option.value == Enum.CooldownViewerVisibleSetting.Hidden then
+        root:CreateRadio(ns.VISIBILITY_DISPLAY.OUT_OF_COMBAT, IsSelected, SelectVisibility, "OUT_OF_COMBAT")
+        root:CreateRadio(ns.VISIBILITY_DISPLAY.MOUSEOVER, IsSelected, SelectVisibility, "MOUSEOVER")
+      end
+      root:CreateRadio(option.text, IsSelected, SelectVisibility, option.value)
+    end
+  end)
+end
+
 InstallDialogHooks = function()
   local dialog = _G["EditModeSystemSettingsDialog"]
   if not dialog then
@@ -1515,17 +1552,15 @@ InstallDialogHooks = function()
     local buffBarViewer = _G["BuffBarCooldownViewer"]
     local essViewer = _G["EssentialCooldownViewer"]
     local utilViewer = _G["UtilityCooldownViewer"]
-    if
-      self.attachedToSystem == buffViewer
-      or self.attachedToSystem == buffBarViewer
-      or self.attachedToSystem == essViewer
-      or self.attachedToSystem == utilViewer
-    then
+    local kind = ns.ViewerLifecycle.FindViewer(self.attachedToSystem)
+    if kind then
       -- Hide IconDirection - our alignment overrides Blizzard's direction
       local children = { self.Settings:GetChildren() }
       for _, child in ipairs(children) do
         if child.setting == Enum.EditModeCooldownViewerSetting.IconDirection then
           child:Hide()
+        elseif child:IsShown() and child.setting == Enum.EditModeCooldownViewerSetting.VisibleSetting then
+          SetupVisibilityMenu(self, self.attachedToSystem, child.Dropdown, kind)
         end
       end
       self.Settings:Layout()
@@ -1534,6 +1569,8 @@ InstallDialogHooks = function()
     -- Refresh our panel labels when Blizzard settings change (e.g. Orientation)
     if self.attachedToSystem == buffViewer then
       RefreshEditModePanel()
+    elseif self.attachedToSystem == buffBarViewer and barsEditModePanel then
+      barsEditModePanel.UpdateBarsPanel()
     elseif self.attachedToSystem == essViewer then
       if essentialHotkeysPanel and essentialHotkeysPanel.UpdatePanel then
         essentialHotkeysPanel.UpdatePanel()
@@ -1609,6 +1646,7 @@ local function SetupEditMode()
       return
     end
     HideAllPanels()
+    ns.Visibility.Refresh()
     if ns.ScheduleAllLayouts then
       ns.ScheduleAllLayouts()
     end
@@ -1640,8 +1678,11 @@ local function ApplySettingsBarPreview(entry)
   end
 end
 
-local function OpenBarColorPicker(id, endpoint, settingsEntry)
-  local previous = ns.db.bars_colors[id]
+local function OpenBarColorPicker(id, endpoint, settingsEntry, gradients)
+  if gradients ~= ns.db.bars_colors then
+    return
+  end
+  local previous = gradients[id]
   local current = previous or ns.DEFAULT_BAR_COLORS
   local function Refresh()
     ns.RefreshAllBarGradients()
@@ -1653,12 +1694,18 @@ local function OpenBarColorPicker(id, endpoint, settingsEntry)
     b = current[endpoint .. "B"],
     hasOpacity = false,
     swatchFunc = function()
+      if gradients ~= ns.db.bars_colors then
+        return
+      end
       local r, g, b = ColorPickerFrame:GetColorRGB()
       if ns.Settings.SetBarColor(id, endpoint, r, g, b) then
         Refresh()
       end
     end,
     cancelFunc = function()
+      if gradients ~= ns.db.bars_colors then
+        return
+      end
       ns.Settings.SetBarColors(id, previous)
       Refresh()
     end,
@@ -1687,6 +1734,17 @@ end
 
 -- Apply gradient previews to settings-panel bar entries after tab/view change
 local previewHookedFrames = setmetatable({}, { __mode = "k" })
+
+function ns.RefreshProfileControls()
+  local dialog = EditModeSystemSettingsDialog
+  if dialog and dialog:IsVisible() and ns.ViewerLifecycle.FindViewer(dialog.attachedToSystem) then
+    dialog:UpdateSettings(dialog.attachedToSystem)
+  end
+  if CooldownViewerSettings and CooldownViewerSettings:IsVisible() then
+    ScanAndApplyBarPreviews(CooldownViewerSettings, 0)
+  end
+end
+
 local function GetSettingsFrameForBarScan()
   local settingsFrame = _G["CooldownViewerSettings"]
   if not settingsFrame or not settingsFrame:IsVisible() then
@@ -1758,16 +1816,20 @@ HookBarContextMenu = function()
       return
     end
     local id = owner.cooldownID
+    local gradients = ns.db.bars_colors
     rootDescription:CreateDivider()
     rootDescription:CreateTitle("Gradient Colors")
     rootDescription:CreateButton("Set Start Color", function()
-      OpenBarColorPicker(id, "s", owner)
+      OpenBarColorPicker(id, "s", owner, gradients)
     end)
     rootDescription:CreateButton("Set End Color", function()
-      OpenBarColorPicker(id, "e", owner)
+      OpenBarColorPicker(id, "e", owner, gradients)
     end)
-    if ns.db.bars_colors[id] then
+    if gradients[id] then
       rootDescription:CreateButton("Reset Gradient", function()
+        if gradients ~= ns.db.bars_colors then
+          return
+        end
         ns.Settings.SetBarColors(id, nil)
         ns.RefreshAllBarGradients()
         ApplySettingsBarPreview(owner)

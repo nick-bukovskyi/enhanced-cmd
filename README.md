@@ -1,6 +1,6 @@
 # Enhanced CDM
 
-Enhances World of Warcraft's built-in Cooldown Manager (CDM) with configurable layouts, keybind overlays, and visual customizations. All settings integrate directly into Blizzard's Edit Mode UI, seamlessly extending the native CDM experience. No new frames created — hooks and repositions Blizzard's existing ones.
+Customize World of Warcraft's built-in Cooldown Manager in Edit Mode. Keep your essential cooldowns in view during combat and reveal utility icons when you move the mouse over them. Switch layouts to change your grids, keybinds, text, and bar colors together.
 
 ## Features
 
@@ -31,6 +31,12 @@ Enhances World of Warcraft's built-in Cooldown Manager (CDM) with configurable l
 - **Stack text customization** — Same charge count text options as Tracked Buffs
 
 ### Edit Mode Integration
+
+Choose **On Mouseover** or **Out of Combat** in any group's Visibility menu. **In Combat**, **Always**, and **Hidden** remain available. Groups stay visible while you edit them.
+
+Enhanced CDM saves a separate profile for each Edit Mode layout. On the first login after upgrading from a version with shared settings, your active layout inherits those settings. This happens once per account. Your other layouts start with defaults.
+
+Use **Save** to keep edits or **Revert** to discard them. Changes outside Edit Mode save immediately. **Copy Layout** carries your settings over to an independent copy. New and imported layouts start with defaults because WoW layout strings contain only Blizzard settings.
 
 All settings are accessible through Edit Mode panels that appear when selecting the corresponding CDM frame:
 

@@ -10,6 +10,7 @@ ns.DEFAULTS = {
   growDirection = "DOWN",
   align = "CENTER",
   layout = "STATIC",
+  buffs_visibility = "BLIZZARD",
   buffs_stacks_fontSize = 12,
   buffs_stacks_position = "BOTTOMRIGHT",
   buffs_stacks_offsetX = -2,
@@ -20,8 +21,10 @@ ns.DEFAULTS = {
   bars_align = "DOWN",
   bars_maxPerRow = 2,
   bars_colors = {},
+  bars_visibility = "BLIZZARD",
   -- Essential
   essential_align = "CENTER",
+  essential_visibility = "BLIZZARD",
   essential_hotkeys_show = false,
   essential_hotkeys_position = "TOPLEFT",
   essential_hotkeys_fontSize = 14,
@@ -35,6 +38,7 @@ ns.DEFAULTS = {
   essential_feedback_show = true,
   -- Utility
   utility_align = "CENTER",
+  utility_visibility = "BLIZZARD",
   utility_hotkeys_show = false,
   utility_hotkeys_position = "TOPLEFT",
   utility_hotkeys_fontSize = 12,
@@ -52,6 +56,7 @@ ns.DEFAULTS = {
 ns.DIRECTION_DISPLAY = { DOWN = "Down", UP = "Up" }
 ns.ALIGN_DISPLAY = { LEFT = "Left", CENTER = "Center", RIGHT = "Right" }
 ns.LAYOUT_DISPLAY = { STATIC = "Static", DYNAMIC = "Dynamic" }
+ns.VISIBILITY_DISPLAY = { MOUSEOVER = "On Mouseover", OUT_OF_COMBAT = "Out of Combat" }
 ns.ORIENTATION_DISPLAY = { VERTICAL = "Vertical", HORIZONTAL = "Horizontal" }
 ns.BAR_ALIGN_V_DISPLAY = { DOWN = "Down", UP = "Up" }
 ns.BAR_ALIGN_H_DISPLAY = { LEFT = "Left", CENTER = "Center", RIGHT = "Right" }

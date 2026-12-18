@@ -95,7 +95,7 @@ local function loadInEnvironment(path, environment)
   return chunk
 end
 
-local function createAddonEnvironment(saved)
+local function createAddonEnvironment(saved, characterSaved)
   local environment = {
     assert = assert,
     error = error,
@@ -122,14 +122,15 @@ local function createAddonEnvironment(saved)
   loadInEnvironment("tests/wow_stubs.lua", environment)()
   loadInEnvironment("tests/frame_geometry.lua", environment)()
   environment.EnhancedCDMDB = saved
+  environment.EnhancedCDMCharacterDB = characterSaved
   local ns = {}
   for _, path in ipairs(addonFiles) do
     loadInEnvironment(path, environment)("EnhancedCDM", ns)
   end
   environment._FireEvent("ADDON_LOADED", "EnhancedCDM")
   environment._test_ns = ns
-  environment._WithAddon = function(initialSaved, callback)
-    local isolated = createAddonEnvironment(initialSaved)
+  environment._WithAddon = function(initialSaved, callback, initialCharacterSaved)
+    local isolated = createAddonEnvironment(initialSaved, initialCharacterSaved)
     callback(isolated._test_ns, isolated)
     isolated._RunPendingTimers()
     assert(#isolated._reportedErrors == 0, isolated._reportedErrors[1])

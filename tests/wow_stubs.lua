@@ -469,8 +469,9 @@ function EventRegistry:RegisterCallback(...) end
 
 -- Enum stubs
 Enum = Enum or {}
-Enum.EditModeCooldownViewerSetting = Enum.EditModeCooldownViewerSetting or {}
-Enum.EditModeCooldownViewerSetting.IconDirection = 1
+Enum.EditModeCooldownViewerSetting = { IconDirection = 2, Opacity = 5, VisibleSetting = 6 }
+Enum.CooldownViewerVisibleSetting = { Always = 0, InCombat = 1, Hidden = 2 }
+Enum.EditModeLayoutType = { Preset = 0, Account = 1, Character = 2, Override = 3 }
 
 MinimalSliderWithSteppersMixin = MinimalSliderWithSteppersMixin or { Label = { Right = "Right" } }
 function CreateMinimalSliderFormatter(label)

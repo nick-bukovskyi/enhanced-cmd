@@ -52,9 +52,9 @@ describe("Hotkey positions", function()
   end)
 end)
 
-describe("SavedVariables merge", function()
-  it("populated ns.db with defaults on ADDON_LOADED", function()
-    expect(ns.db).to_equal(EnhancedCDMDB)
+describe("Initial settings", function()
+  it("uses independent defaults before Edit Mode provides a layout", function()
+    expect(next(EnhancedCDMDB.profiles)).to_be_nil()
     for key, value in pairs(ns.DEFAULTS) do
       if type(value) == "table" then
         expect(ns.db[key]).to_be_type("table")

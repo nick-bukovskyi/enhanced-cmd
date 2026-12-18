@@ -6,7 +6,7 @@ local function IsViewerVertical(v)
 end
 ns.IsViewerVertical = IsViewerVertical
 
-local db
+local enteredWorld = false
 local hookedFrames = setmetatable({}, { __mode = "k" })
 local VERSION
 
@@ -293,6 +293,7 @@ ns._GetStacksPrefix = GetStacksPrefix
 
 -- Create or update the hotkey FontString on a cooldown viewer icon
 local function UpdateFrameHotkey(frame)
+  local db = ns.db
   if not frame or not db then
     if frame and frame._ecdmHotkeyText then
       frame._ecdmHotkeyText:Hide()
@@ -503,7 +504,7 @@ end
 local function ClearDisabledFeedback()
   for _, icon in pairs(pressedIcons) do
     local prefix = GetFeedbackPrefix(icon)
-    if not prefix or not db[prefix .. "show"] then
+    if not prefix or not ns.db[prefix .. "show"] then
       ClearFrameFeedback(icon)
     end
   end
@@ -513,13 +514,13 @@ ns.ClearDisabledFeedback = ClearDisabledFeedback
 local function OnButtonStateChanged(btn, state)
   -- Release the original icon before consulting a potentially changed action slot
   ReleaseButtonFeedback(btn)
-  if state ~= "PUSHED" or not db then
+  if state ~= "PUSHED" or not ns.db then
     return
   end
   local spellID, itemID = GetSlotActionIDs(GetButtonSlot(btn))
   local icon = FindCDMIcon(spellID, itemID)
   local prefix = icon and GetFeedbackPrefix(icon)
-  if prefix and db[prefix .. "show"] then
+  if prefix and ns.db[prefix .. "show"] then
     local overlay = GetPushedOverlay(icon)
     pressedIcons[btn] = icon
     overlay:Show()
@@ -543,6 +544,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local function UpdateFrameStacks(frame)
+  local db = ns.db
   if not frame or not db then
     return
   end
@@ -941,14 +943,16 @@ local function ClampBuffStartingFootprint(frame)
 end
 
 local function SetBuffSelectionBounds(frame, extraWidth, extraHeight, isVertical, growForward)
-  local selection = frame.Selection
-  if not selection then
-    return
-  end
   local left = isVertical and not growForward and -extraWidth or 0
   local right = isVertical and growForward and extraWidth or 0
   local top = not isVertical and not growForward and extraHeight or 0
   local bottom = not isVertical and growForward and -extraHeight or 0
+  ns.Visibility.SetBuffBounds(top, bottom, left, right)
+
+  local selection = frame.Selection
+  if not selection then
+    return
+  end
   selection:ClearAllPoints()
   selection:SetPoint("TOPLEFT", frame, "TOPLEFT", left, top)
   selection:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", right, bottom)
@@ -963,6 +967,7 @@ local function ApplyLayout()
   -- Collect icon children based on layout mode
   -- Static: all icons (preserves fixed grid positions even when hidden)
   -- Dynamic: only visible icons (packs tightly, no gaps)
+  local db = ns.db
   local isDynamic = (db.layout == "DYNAMIC")
   wipe(visibleBuf)
   local children = { ns.viewer:GetChildren() }
@@ -1162,11 +1167,11 @@ HookFrame = function(frame)
       return ns.viewer
     end,
     function()
-      return db.growDirection == "DOWN"
+      return ns.db.growDirection == "DOWN"
     end,
     ScheduleLayout,
     function()
-      return db.layout == "DYNAMIC"
+      return ns.db.layout == "DYNAMIC"
     end
   )
 end
@@ -1187,6 +1192,7 @@ local function ApplyBarsLayout()
     return
   end
 
+  local db = ns.db
   local isDynamic = (db.bars_layout == "DYNAMIC")
   local isHorizontal = (db.bars_orientation == "HORIZONTAL")
 
@@ -1312,11 +1318,11 @@ HookBarFrame = function(frame)
       return ns.barViewer
     end,
     function()
-      return (db.bars_orientation == "HORIZONTAL") or (db.bars_align ~= "UP") or (db.bars_layout ~= "DYNAMIC")
+      return ns.db.bars_orientation == "HORIZONTAL" or ns.db.bars_align ~= "UP" or ns.db.bars_layout ~= "DYNAMIC"
     end,
     ScheduleBarsLayout,
     function()
-      return db.bars_layout == "DYNAMIC"
+      return ns.db.bars_layout == "DYNAMIC"
     end
   )
 end
@@ -1385,7 +1391,7 @@ local function ApplyAlignLayout(v, alignKey, buf, hookChildFn)
     spacing = v.iconPadding + offset
   end
 
-  local align = db[alignKey]
+  local align = ns.db[alignKey]
   local refCols, refRows
   if isVertical then
     local numCols = math.ceil(n / maxPerRow)
@@ -1505,7 +1511,7 @@ local function ApplyBarGradient(barFrame)
     return
   end
 
-  local colors = db.bars_colors and db.bars_colors[barFrame.cooldownID]
+  local colors = ns.db.bars_colors[barFrame.cooldownID]
   if colors then
     tex:SetGradient("HORIZONTAL", CreateColor(colors.sR, colors.sG, colors.sB, 1), CreateColor(colors.eR, colors.eG, colors.eB, 1))
   end
@@ -1525,7 +1531,7 @@ local function ResetBarGradient(barFrame)
 end
 
 local function RefreshBarGradient(barFrame)
-  local colors = db.bars_colors and db.bars_colors[barFrame.cooldownID]
+  local colors = ns.db.bars_colors[barFrame.cooldownID]
   if colors then
     ApplyBarGradient(barFrame)
   else
@@ -1567,6 +1573,7 @@ local function RefreshCooldownIcon(frame, cleared)
 end
 
 local function RetireViewer(frame)
+  ns.Visibility.Restore(frame)
   for _, child in ipairs({ frame:GetChildren() }) do
     ClearFrameFeedback(child)
     if child._ecdmHotkeyText then
@@ -1579,6 +1586,7 @@ end
 ns.ViewerKinds = {
   {
     key = "viewer",
+    group = "buffs",
     global = "BuffIconCooldownViewer",
     stacks = true,
     hookChild = HookFrame,
@@ -1597,6 +1605,7 @@ ns.ViewerKinds = {
   },
   {
     key = "barViewer",
+    group = "bars",
     global = "BuffBarCooldownViewer",
     hookChild = HookBarFrame,
     refreshChild = RefreshBarGradient,
@@ -1615,6 +1624,7 @@ ns.ViewerKinds = {
   },
   {
     key = "essentialViewer",
+    group = "essential",
     global = "EssentialCooldownViewer",
     hotkeys = true,
     stacks = true,
@@ -1634,6 +1644,7 @@ ns.ViewerKinds = {
   },
   {
     key = "utilityViewer",
+    group = "utility",
     global = "UtilityCooldownViewer",
     hotkeys = true,
     stacks = true,
@@ -1653,13 +1664,27 @@ ns.ViewerKinds = {
   },
 }
 
+function ns.RefreshProfile()
+  ClearAllFeedback()
+  RefreshLayoutsAfterEditModeUpdate()
+  RefreshAllHotkeys()
+  RefreshAllStacks()
+  RefreshAllBarGradients()
+  ns.Visibility.Refresh()
+  ns.RefreshProfileControls()
+end
+
 ns.ViewerLifecycle.Configure(ns.ViewerKinds, function()
+  if enteredWorld and EditModeManagerFrame then
+    ns.Profiles.Setup(EditModeManagerFrame)
+  end
   RefreshAllHotkeys()
   RefreshAllStacks()
   InstallFeedbackHooks()
   if ns.SetupEditMode then
     ns.SetupEditMode()
   end
+  ns.Visibility.Refresh()
 end, EnforceViewerSize, InvalidateStableEdge)
 
 -- ---------------------------------------------------------------------------
@@ -1687,6 +1712,7 @@ local function RegisterSlashCommands()
   SLASH_ENHANCEDCDM2 = "/ecdm"
 
   SlashCmdList["ENHANCEDCDM"] = function(msg)
+    local db = ns.db
     local cmd, arg = msg:match("^(%S+)%s*(.*)")
     cmd = cmd and cmd:lower() or msg:lower()
 
@@ -2127,12 +2153,13 @@ eventFrame:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
 
 eventFrame:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
-    db = ns.Settings.Initialize()
+    ns.Profiles.Initialize()
     VERSION = C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
     RegisterSlashCommands()
-  elseif event == "ADDON_LOADED" and db then
+  elseif event == "ADDON_LOADED" and ns.db then
     ns.ViewerLifecycle.Refresh()
   elseif event == "PLAYER_ENTERING_WORLD" then
+    enteredWorld = true
     ns.ViewerLifecycle.Refresh()
   elseif event == "COOLDOWN_VIEWER_DATA_LOADED" then
     ns.ViewerLifecycle.Refresh()

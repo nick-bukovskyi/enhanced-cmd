@@ -1,3 +1,21 @@
+# Changelog
+
+## [0.16.0]
+
+### Added
+
+- Choose **On Mouseover** or **Out of Combat** in the Visibility menu for Essential Cooldowns, Utility Cooldowns, Tracked Buffs, and Tracked Bars
+- Groups set to **On Mouseover** fade in when you move the cursor over them and fade out when you move it away
+- Switch Edit Mode layouts to switch all Enhanced CDM settings, including keybinds, text, click feedback, and bar colors
+
+### Changed
+
+- On your first login after updating, Enhanced CDM moves your current settings to the active layout and keeps a backup. This happens once per account. Other layouts start with defaults.
+- Use **Save** or **Revert** for changes in Edit Mode. Changes outside Edit Mode apply immediately to the active layout.
+- **New Layout** starts with defaults. **Copy Layout** copies your Enhanced CDM settings too. WoW layout exports do not include add-on settings.
+
+---
+
 ## [0.15.10] - 2026-11-03
 
 ### Added
