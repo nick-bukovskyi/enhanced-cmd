@@ -35,9 +35,9 @@ local POSITION_ORDER = { "TOPLEFT", "TOP", "TOPRIGHT", "RIGHT", "BOTTOMRIGHT", "
 
 -- Embed-into-dialog constants
 local EMBED_COL_WIDTH = 380
-local activeEmbeddedPanel = nil
-local wrapperFrame = nil
-local InstallDialogHooks
+local activePanel, activeDialog
+local wrapperFrame, panelToggle
+local panelCollapsed = false
 
 -- Creates a red button matching Blizzard's Edit Mode style.
 local function CreateRedButton(parent, label, onClick)
@@ -56,6 +56,14 @@ local function CreateRedButton(parent, label, onClick)
   end
   btn:SetScript("OnClick", onClick)
   return btn
+end
+
+local function AddPanelTitle(panel, text)
+  local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  title:SetPoint("TOP", 0, -CONTENT_TOP)
+  title:SetText(text)
+
+  return CONTENT_TOP + title:GetStringHeight() + 10
 end
 
 -- Forward declaration for refresh (defined after panel creation)
@@ -80,11 +88,7 @@ local function CreateEditModePanel()
   f._border = border
   f:Hide()
 
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOP", 0, -CONTENT_TOP)
-  title:SetText("Enhanced CDM - Buffs")
-
-  local titleBottom = CONTENT_TOP + title:GetStringHeight() + 10
+  local titleBottom = AddPanelTitle(f, "Enhanced CDM - Buffs")
 
   -- Grid group title
   local gridTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalMed3")
@@ -449,120 +453,119 @@ ns.RefreshEditModePanel = function()
   end
 end
 
--- Hides the Blizzard dialog's border/background (dialog.Border frame).
-local function HideDialogBorder(dialog)
-  if dialog.Border then
-    dialog.Border:Hide()
+local function UpdateEmbeddedPanel()
+  activePanel:SetShown(not panelCollapsed)
+  wrapperFrame:SetShown(not panelCollapsed)
+
+  if activeDialog.Border then
+    activeDialog.Border:SetShown(panelCollapsed)
   end
+
+  local outerFrame = panelCollapsed and activeDialog or wrapperFrame
+  panelToggle:ClearAllPoints()
+  panelToggle:SetPoint("TOPLEFT", outerFrame, "TOPLEFT", 0, 0)
+
+  local atlas = panelCollapsed and "RedButton-Expand" or "RedButton-Condense"
+  panelToggle:SetNormalAtlas(atlas)
+  panelToggle:SetPushedAtlas(atlas .. "-Pressed")
+  panelToggle:GetNormalTexture():SetTexCoord(1, 0, 0, 1)
+  panelToggle:GetPushedTexture():SetTexCoord(1, 0, 0, 1)
 end
 
--- Restores the Blizzard dialog's border/background.
-local function ShowDialogBorder(dialog)
-  if dialog.Border then
-    dialog.Border:Show()
-  end
-end
+local function CreatePanelToggle()
+  local button = CreateFrame("Button", nil, UIParent)
+  button:SetSize(24, 24)
+  button:SetHighlightAtlas("RedButton-Highlight", "ADD")
+  button:SetFrameStrata("DIALOG")
+  button:SetClampedToScreen(true)
 
--- Embeds a panel as the LEFT column beside Blizzard's settings dialog.
--- Both panels become borderless; a shared wrapper provides the unified border.
--- Falls back to standalone positioning if the dialog is unavailable.
-local function EmbedPanelInDialog(panel)
-  if InstallDialogHooks then
-    InstallDialogHooks()
-  end
-
-  local dialog = _G["EditModeSystemSettingsDialog"]
-  if not dialog or not dialog:IsShown() then
-    -- Fallback: show standalone
-    if panel._border then
-      panel._border:Show()
+  local function HideTooltip(self)
+    if GameTooltip:IsOwned(self) then
+      GameTooltip:Hide()
     end
+  end
+
+  button:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip_SetTitle(GameTooltip, panelCollapsed and "Expand Enhanced CDM" or "Collapse Enhanced CDM", NORMAL_FONT_COLOR)
+    GameTooltip_AddHighlightLine(GameTooltip, panelCollapsed and "Show the extra settings panel" or "Hide the extra settings panel")
+    GameTooltip:Show()
+  end)
+  button:SetScript("OnLeave", HideTooltip)
+  button:SetScript("OnHide", HideTooltip)
+  button:SetScript("OnClick", function(self)
+    HideTooltip(self)
+    panelCollapsed = not panelCollapsed
+    UpdateEmbeddedPanel()
+  end)
+
+  return button
+end
+
+local function EmbedPanelInDialog(panel)
+  local dialog = EditModeSystemSettingsDialog
+  activePanel = panel
+  panel:ClearAllPoints()
+
+  if not dialog or not dialog:IsShown() then
+    panel._border:Show()
     if panel._ecdmDivider then
       panel._ecdmDivider:Hide()
     end
-    panel:SetParent(UIParent)
-    panel:SetFrameStrata("DIALOG")
-    panel:ClearAllPoints()
     panel:SetPoint("TOP", UIParent, "TOP", 0, -100)
     panel:Show()
     return
   end
 
-  -- Hide panel's own border
-  if panel._border then
-    panel._border:Hide()
-  end
+  activeDialog = dialog
+  panel._border:Hide()
 
-  -- Hide Blizzard dialog's border/background
-  HideDialogBorder(dialog)
-
-  -- Create or reuse the wrapper frame that provides the shared border
   if not wrapperFrame then
     wrapperFrame = CreateFrame("Frame", nil, UIParent)
     wrapperFrame:EnableMouse(false)
     wrapperFrame:SetFrameStrata("DIALOG")
     local wrapBorder = CreateFrame("Frame", nil, wrapperFrame, "DialogBorderTranslucentTemplate")
     wrapBorder:SetAllPoints(wrapperFrame)
-    wrapperFrame._border = wrapBorder
+    panelToggle = CreatePanelToggle()
   end
 
-  -- Position panel to the LEFT of dialog, matching its height
-  panel:SetParent(UIParent)
-  panel:SetFrameStrata("DIALOG")
-  panel:ClearAllPoints()
   panel:SetPoint("TOPRIGHT", dialog, "TOPLEFT", 0, 0)
   panel:SetPoint("BOTTOMRIGHT", dialog, "BOTTOMLEFT", 0, 0)
   panel:SetWidth(EMBED_COL_WIDTH)
-  panel:Show()
-
-  -- Ensure panel content renders above the wrapper background
   panel:SetFrameLevel(dialog:GetFrameLevel() + 1)
 
-  -- Position wrapper to span both panel (left) and dialog (right)
   wrapperFrame:SetFrameLevel(dialog:GetFrameLevel() - 1)
   wrapperFrame:ClearAllPoints()
   wrapperFrame:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
   wrapperFrame:SetPoint("BOTTOMRIGHT", dialog, "BOTTOMRIGHT", 0, 0)
-  wrapperFrame:Show()
 
-  -- Vertical divider between columns (on panel's right edge)
   if not panel._ecdmDivider then
     panel._ecdmDivider = panel:CreateTexture(nil, "OVERLAY")
     panel._ecdmDivider:SetWidth(1)
     panel._ecdmDivider:SetColorTexture(1, 1, 1, 0.15)
+    panel._ecdmDivider:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -10)
+    panel._ecdmDivider:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 10)
   end
-  panel._ecdmDivider:ClearAllPoints()
-  panel._ecdmDivider:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -10)
-  panel._ecdmDivider:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 10)
   panel._ecdmDivider:Show()
 
-  activeEmbeddedPanel = panel
+  panelToggle:SetFrameLevel(dialog:GetFrameLevel() + 2)
+  UpdateEmbeddedPanel()
+  panelToggle:Show()
 end
 
--- Removes the embedded panel and restores the dialog's original border.
-local function UnembedPanel()
-  if activeEmbeddedPanel then
-    activeEmbeddedPanel:Hide()
-    activeEmbeddedPanel:SetParent(UIParent)
-    activeEmbeddedPanel:SetFrameStrata("DIALOG")
-    if activeEmbeddedPanel._border then
-      activeEmbeddedPanel._border:Show()
-    end
-    if activeEmbeddedPanel._ecdmDivider then
-      activeEmbeddedPanel._ecdmDivider:Hide()
-    end
-    activeEmbeddedPanel = nil
+local function HideActivePanel()
+  if activePanel then
+    activePanel:Hide()
+    activePanel = nil
   end
 
-  -- Restore Blizzard dialog's border
-  local dialog = _G["EditModeSystemSettingsDialog"]
-  if dialog then
-    ShowDialogBorder(dialog)
-  end
-
-  -- Hide wrapper
-  if wrapperFrame then
+  if activeDialog then
+    panelToggle:Hide()
     wrapperFrame:Hide()
+    if activeDialog.Border then
+      activeDialog.Border:Show()
+    end
+    activeDialog = nil
   end
 end
 
@@ -570,12 +573,6 @@ local function ShowEnhancedCDMPanel()
   CreateEditModePanel()
   RefreshEditModePanel()
   EmbedPanelInDialog(editModePanel)
-end
-
-local function HideEnhancedCDMPanel()
-  if editModePanel then
-    editModePanel:Hide()
-  end
 end
 
 -- ---------------------------------------------------------------------------
@@ -598,11 +595,7 @@ local function CreateBarsEditModePanel()
   f:SetWidth(480)
   f:Hide()
 
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOP", 0, -CONTENT_TOP)
-  title:SetText("Enhanced CDM - Bars")
-
-  local titleBottom = CONTENT_TOP + title:GetStringHeight() + 10
+  local titleBottom = AddPanelTitle(f, "Enhanced CDM - Bars")
 
   -- Grid group title
   local gridTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormalMed3")
@@ -837,12 +830,6 @@ local function ShowBarsPanel()
   EmbedPanelInDialog(barsEditModePanel)
 end
 
-local function HideBarsPanel()
-  if barsEditModePanel then
-    barsEditModePanel:Hide()
-  end
-end
-
 -- ---------------------------------------------------------------------------
 -- Hotkeys panel factory — creates a checkbox + position + font size panel
 -- ---------------------------------------------------------------------------
@@ -859,11 +846,7 @@ local function CreateHotkeysPanelForViewer(titleText, prefix, alignKey, applyAli
   f:SetWidth(480)
   f:Hide()
 
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOP", 0, -CONTENT_TOP)
-  title:SetText(titleText)
-
-  local titleBottom = CONTENT_TOP + title:GetStringHeight() + 10
+  local titleBottom = AddPanelTitle(f, titleText)
 
   -- Scrollable content area below the title
   local scrollFrame = CreateFrame("ScrollFrame", nil, f)
@@ -1460,12 +1443,6 @@ local function ShowEssentialHotkeysPanel()
   EmbedPanelInDialog(essentialHotkeysPanel)
 end
 
-local function HideEssentialHotkeysPanel()
-  if essentialHotkeysPanel then
-    essentialHotkeysPanel:Hide()
-  end
-end
-
 local function ShowUtilityHotkeysPanel()
   if not utilityHotkeysPanel then
     utilityHotkeysPanel = CreateHotkeysPanelForViewer(
@@ -1483,23 +1460,9 @@ local function ShowUtilityHotkeysPanel()
   EmbedPanelInDialog(utilityHotkeysPanel)
 end
 
-local function HideUtilityHotkeysPanel()
-  if utilityHotkeysPanel then
-    utilityHotkeysPanel:Hide()
-  end
-end
-
 -- ---------------------------------------------------------------------------
 -- Edit Mode hooks — show/hide panel when Tracked Buffs system is selected
 -- ---------------------------------------------------------------------------
-
-local function HideAllPanels()
-  UnembedPanel()
-  HideEnhancedCDMPanel()
-  HideBarsPanel()
-  HideEssentialHotkeysPanel()
-  HideUtilityHotkeysPanel()
-end
 
 local function SetupVisibilityMenu(dialog, viewer, dropdown, kind)
   local setting = Enum.EditModeCooldownViewerSetting.VisibleSetting
@@ -1538,8 +1501,13 @@ local function SetupVisibilityMenu(dialog, viewer, dropdown, kind)
   end)
 end
 
-InstallDialogHooks = function()
-  local dialog = _G["EditModeSystemSettingsDialog"]
+local function InstallDialogHooks()
+  local dialog = EditModeSystemSettingsDialog
+
+  if activeDialog and activeDialog ~= dialog then
+    HideActivePanel()
+  end
+
   if not dialog then
     return
   end
@@ -1584,8 +1552,8 @@ InstallDialogHooks = function()
 
   if not hookedDialogs[dialog] then
     dialog:HookScript("OnHide", function(self)
-      if self == _G.EditModeSystemSettingsDialog then
-        UnembedPanel()
+      if self == activeDialog then
+        HideActivePanel()
       end
     end)
     hookedDialogs[dialog] = true
@@ -1602,15 +1570,13 @@ local function SetupEditMode()
     if self ~= EditModeManagerFrame or not systemFrame then
       return
     end
-    if InstallDialogHooks then
-      InstallDialogHooks()
-    end
+    InstallDialogHooks()
 
     local buffViewer = _G["BuffIconCooldownViewer"]
     local buffBarViewer = _G["BuffBarCooldownViewer"]
     local essViewer = _G["EssentialCooldownViewer"]
     local utilViewer = _G["UtilityCooldownViewer"]
-    HideAllPanels()
+    HideActivePanel()
     if systemFrame == buffViewer then
       ShowEnhancedCDMPanel()
       if ns.ScheduleLayout then
@@ -1636,7 +1602,7 @@ local function SetupEditMode()
 
   ns.ViewerLifecycle.HookMethod(EditModeManagerFrame, "ClearSelectedSystem", function(self)
     if self == EditModeManagerFrame then
-      HideAllPanels()
+      HideActivePanel()
     end
   end)
 
@@ -1645,17 +1611,15 @@ local function SetupEditMode()
     if self ~= EditModeManagerFrame then
       return
     end
-    HideAllPanels()
+    HideActivePanel()
+    panelCollapsed = false
     ns.Visibility.Refresh()
     if ns.ScheduleAllLayouts then
       ns.ScheduleAllLayouts()
     end
   end)
 
-  -- Install dialog hooks if the settings dialog already exists.
-  if InstallDialogHooks then
-    InstallDialogHooks()
-  end
+  InstallDialogHooks()
 end
 
 ns.SetupEditMode = SetupEditMode

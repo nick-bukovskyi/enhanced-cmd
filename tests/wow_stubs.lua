@@ -73,17 +73,36 @@ end
 function FrameMixin:GetEffectiveScale()
   return self._effectiveScale or self:GetScale()
 end
-function FrameMixin:SetPoint(...) end
-function FrameMixin:ClearAllPoints() end
+function FrameMixin:SetPoint(point, relativeTo, relativePoint, offsetX, offsetY)
+  self._anchors = self._anchors or {}
+  self._anchors[point] = { relativeTo = relativeTo, relativePoint = relativePoint, offsetX = offsetX, offsetY = offsetY }
+end
+function FrameMixin:ClearAllPoints()
+  self._anchors = nil
+end
 function FrameMixin:SetAllPoints() end
 function FrameMixin:Show()
   self._shown = true
 end
 function FrameMixin:Hide()
+  if not self:IsShown() then
+    return
+  end
   self._shown = false
+  local onHide = self:GetScript("OnHide")
+  if onHide then
+    onHide(self)
+  end
+  for _, hook in ipairs(self._hookScripts and self._hookScripts.OnHide or {}) do
+    hook(self)
+  end
 end
 function FrameMixin:SetShown(shown)
-  self._shown = shown
+  if shown then
+    self:Show()
+  else
+    self:Hide()
+  end
 end
 function FrameMixin:IsShown()
   return self._shown ~= false
@@ -92,6 +111,10 @@ function FrameMixin:IsVisible()
   return self:IsShown()
 end
 function FrameMixin:EnableMouse() end
+function FrameMixin:SetClampedToScreen(clamped)
+  assert(type(clamped) == "boolean")
+  self._clamped = clamped
+end
 function FrameMixin:SetFrameStrata() end
 function FrameMixin:SetFrameLevel(level)
   self._frameLevel = level
@@ -145,11 +168,11 @@ end
 function FrameMixin:SetNormalFontObject() end
 function FrameMixin:SetHighlightFontObject() end
 function FrameMixin:GetNormalTexture()
-  self._normalTexture = self._normalTexture or { SetVertexColor = function() end }
+  self._normalTexture = self._normalTexture or self:CreateTexture()
   return self._normalTexture
 end
 function FrameMixin:GetPushedTexture()
-  self._pushedTexture = self._pushedTexture or { SetVertexColor = function() end }
+  self._pushedTexture = self._pushedTexture or self:CreateTexture()
   return self._pushedTexture
 end
 function FrameMixin:SetDefaultText(text)
@@ -221,7 +244,14 @@ end
 function FrameMixin:CreateTexture(name, layer)
   return {
     SetTexture = function() end,
-    SetAtlas = function() end,
+    SetVertexColor = function() end,
+    SetAtlas = function(self, atlas)
+      assert(type(atlas) == "string")
+      self.atlas = atlas
+    end,
+    SetTexCoord = function(self, left, right, top, bottom)
+      self.left, self.right, self.top, self.bottom = left, right, top, bottom
+    end,
     SetSize = function(self, w, h)
       self._width = w
       self._height = h
@@ -281,6 +311,16 @@ function CreateFrame(frameType, name, parent, template)
     },
   }, FrameMixin)
   if frameType == "Button" or frameType == "CheckButton" then
+    f.SetNormalAtlas = function(self, atlas)
+      self:GetNormalTexture():SetAtlas(atlas)
+    end
+    f.SetPushedAtlas = function(self, atlas)
+      self:GetPushedTexture():SetAtlas(atlas)
+    end
+    f.SetHighlightAtlas = function(self, atlas, blendMode)
+      assert(type(atlas) == "string" and blendMode == "ADD")
+      self._highlightAtlas = atlas
+    end
     f.SetButtonState = function(self, state)
       self._buttonState = state
       _G._RunHooks(self, "SetButtonState", state)
@@ -497,6 +537,34 @@ EditModeManagerFrame = nil
 
 -- UIParent stub
 UIParent = UIParent or CreateFrame("Frame", "UIParent")
+
+GameTooltip = CreateFrame("GameTooltip")
+NORMAL_FONT_COLOR = {}
+
+function GameTooltip:SetOwner(owner, anchor)
+  assert(owner and type(anchor) == "string")
+  self.owner = owner
+end
+
+function GameTooltip:IsOwned(owner)
+  return self.owner == owner
+end
+
+function GameTooltip:Hide()
+  self.owner = nil
+  FrameMixin.Hide(self)
+end
+
+GameTooltip:Hide()
+
+function GameTooltip_SetTitle(tooltip, title, color)
+  assert(tooltip == GameTooltip and color == NORMAL_FONT_COLOR)
+  tooltip:SetText(title)
+end
+
+function GameTooltip_AddHighlightLine(tooltip, text)
+  assert(tooltip == GameTooltip and type(text) == "string")
+end
 
 -- CreateColor stub
 function CreateColor(r, g, b, a)

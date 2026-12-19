@@ -38,14 +38,12 @@ Enhanced CDM saves a separate profile for each Edit Mode layout. On the first lo
 
 Use **Save** to keep edits or **Revert** to discard them. Changes outside Edit Mode save immediately. **Copy Layout** carries your settings over to an independent copy. New and imported layouts start with defaults because WoW layout strings contain only Blizzard settings.
 
-All settings are accessible through Edit Mode panels that appear when selecting the corresponding CDM frame:
+Select a cooldown group to adjust its settings. Use the arrow in the upper-left corner to collapse or expand the Enhanced CDM panel.
 
 - **Tracked Buffs** — Icons per row, growth, alignment, layout mode, stack text
 - **Tracked Bars** — Orientation, layout, alignment, bars per row
 - **Essential Cooldowns** — Alignment, keybind show/hide, shorten, font size, position, offsets, stack text
 - **Utility Cooldowns** — Same options as Essential, configured independently
-
-Panels embed into Blizzard's Edit Mode settings dialog with a shared border.
 
 ### General
 

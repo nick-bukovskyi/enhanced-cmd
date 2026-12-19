@@ -3,7 +3,7 @@
 ## IconTexture: Interface\AddOns\EnhancedCDM\public\logo.tga
 ## Notes: Enhances the Cooldown Manager with multi-row icon grids, bar layouts, keybind overlays, stack text customization, and per-bar color gradients
 ## Author: Sonterix
-## Version: 0.16.0
+## Version: 0.17.0
 ## SavedVariables: EnhancedCDMDB
 ## SavedVariablesPerCharacter: EnhancedCDMCharacterDB
 ## X-Curse-Project-ID: 1479749

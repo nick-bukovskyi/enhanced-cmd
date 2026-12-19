@@ -1,6 +1,14 @@
 # Changelog
 
-## [0.16.0]
+## [0.17.0]
+
+### Added
+
+- Use the upper-left arrow to hide the Enhanced CDM panel for all four groups. It stays hidden until you reopen it or leave Edit Mode.
+
+---
+
+## [0.16.0] - 2026-12-18
 
 ### Added
 
